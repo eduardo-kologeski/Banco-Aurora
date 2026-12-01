@@ -4,7 +4,7 @@ Portal demonstrativo de um banco fictício. A aplicação usa exclusivamente dad
 
 ## Usar a demonstração
 
-A URL será registrada após a primeira publicação verificada.
+[Abrir o portal do Banco Aurora](https://banco-aurora.onrender.com).
 
 1. Entre como **Café Horizonte** ou **Papelaria Ipê**.
 2. Confira **Líquido recebido** na visão geral e pergunte **Quanto recebi hoje?** no Assistente Aurora.
@@ -14,7 +14,7 @@ A entrega 1 tem um Single Agent simulado. A ferramenta tipada `consultarRecebime
 
 ## Publicação
 
-O Dockerfile compila o Angular e o serve pela API .NET, no mesmo endereço. A configuração prevista usa [Render Free](https://render.com/docs/free) com HTTPS e subdomínio gratuito e [Neon Free](https://neon.com/blog/neon-free-plan-1-gb-per-project) como PostgreSQL persistente. O Render suspende o serviço após 15 minutos sem tráfego. A primeira solicitação depois da suspensão pode demorar cerca de um minuto. Sem meio de pagamento, o Render pode suspender o serviço ou os builds até a renovação das cotas. O Neon Free inclui 1 GB por projeto.
+O Dockerfile compila o Angular e o serve pela API .NET, no mesmo endereço. A demonstração usa [Render Free](https://render.com/docs/free) com HTTPS e subdomínio gratuito e [Neon Free](https://neon.com/blog/neon-free-plan-1-gb-per-project) como PostgreSQL persistente. O Render suspende o serviço após 15 minutos sem tráfego. A primeira solicitação depois da suspensão pode demorar cerca de um minuto. Sem meio de pagamento, o Render pode suspender o serviço ou os builds até a renovação das cotas. O Neon Free inclui 1 GB por projeto.
 
 Configure o serviço Docker do Render para a branch `main`, com deploy automático do provedor desativado e health check em `/api/health`. Configure no Render `ConnectionStrings__Aurora` no formato Npgsql com TLS, e `Database__Migrate=true`. A API aplica as migrations versionadas no início, antes de aceitar tráfego. Os registros diários fictícios são inseridos de forma idempotente na primeira consulta do dia.
 
