@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 
+PdfSharp.Fonts.GlobalFontSettings.FontResolver = new ReportFontResolver();
 var builder = WebApplication.CreateBuilder(args);
 var connection = builder.Configuration.GetConnectionString("Aurora")
     ?? "Host=localhost;Database=aurora;Username=aurora;Password=aurora";
@@ -136,9 +137,10 @@ portal.MapPost("/chat", async (ChatInput input, ClaimsPrincipal user, BusinessCl
     return Results.Ok(await agent.Reply(MerchantId(user), input, today, ct));
 });
 
-portal.MapGet("/reports/csv/{kind}", async (string kind, DateOnly start, DateOnly end, int? terminalId,
+portal.MapGet("/reports/{format}/{kind}", async (string format, string kind, DateOnly start, DateOnly end, int? terminalId,
     ClaimsPrincipal user, BusinessClock clock, DemoData demo, Reports reports, CancellationToken ct) =>
 {
+    if (format is not ("csv" or "pdf")) return Results.NotFound();
     var type = kind switch
     {
         "credits" => ReportKind.Credits,
@@ -148,7 +150,10 @@ portal.MapGet("/reports/csv/{kind}", async (string kind, DateOnly start, DateOnl
     var today = clock.Today;
     await demo.EnsureDay(today, ct);
     var report = await reports.Query(MerchantId(user), new(type, start, end, terminalId), today, ct);
-    return Results.File(Reports.Csv(report), "text/csv; charset=utf-8", $"aurora-{kind}-{Reports.Iso(start)}.csv");
+    var filename = $"aurora-{kind}-{Reports.Iso(start)}.{format}";
+    return format == "pdf"
+        ? Results.File(ReportPdf.Create(report), "application/pdf", filename)
+        : Results.File(Reports.Csv(report), "text/csv; charset=utf-8", filename);
 });
 
 app.MapFallback("/api/{**path}", () => Results.NotFound());

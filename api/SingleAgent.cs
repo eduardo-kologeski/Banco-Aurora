@@ -33,7 +33,7 @@ public sealed class SingleAgent(ReceiptTool receipts, AgendaTool agenda, ReportT
         if (IsTodayQuestion(message))
             return Execute(merchantId, new("consultarRecebimentos", today, today, input.TerminalId), today, ct);
 
-        return Task.FromResult(new ChatResult("Pergunte “Quanto recebi hoje?” ou “Quanto ainda tenho a receber até o fim do mês?”. Você também pode pedir um CSV."));
+        return Task.FromResult(new ChatResult("Pergunte “Quanto recebi hoje?” ou “Quanto ainda tenho a receber até o fim do mês?”. Você também pode pedir um CSV ou PDF."));
     }
 
     public async Task<ChatResult> Execute(int merchantId, AgentSelection selection, DateOnly today, CancellationToken ct)
@@ -44,7 +44,7 @@ public sealed class SingleAgent(ReceiptTool receipts, AgendaTool agenda, ReportT
             case "gerarRelatorio" when selection.Kind is ReportKind kind:
                 var report = await reports.GerarRelatorio(merchantId,
                     new(kind, filter.Start, filter.End, filter.TerminalId), today, ct);
-                return new(report.Count == 0 ? "Nenhum registro no período. O CSV está disponível." : "CSV disponível.",
+                return new(report.Count == 0 ? "Nenhum registro no período. Os arquivos estão disponíveis." : "Arquivos disponíveis.",
                     Report: report, Selection: selection);
             case "consultarAgendaRecebiveis":
                 var forecast = await agenda.ConsultarAgendaRecebiveis(merchantId, filter, today, ct);

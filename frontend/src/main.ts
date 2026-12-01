@@ -7,7 +7,7 @@ interface Receipts { start: string; end: string; terminal: string | null; total:
 type Agenda = Omit<Receipts, 'sold'> & { overdueTotal: number; overdue: ReceiptRow[] };
 type ReportKind = 'credits' | 'forecast';
 interface ReportDraft { kind: ReportKind | null; start: string | null; end: string | null }
-interface ReportLink { kind: ReportKind; start: string; end: string; terminal: string | null; total: number; url: string }
+interface ReportLink { kind: ReportKind; start: string; end: string; terminal: string | null; total: number; url: string; pdfUrl: string }
 interface Selection { tool: string; start: string; end: string; terminalId: number | null; kind: ReportKind | null }
 interface Reply { message: string; receipts?: Receipts; agenda?: Agenda; report?: ReportLink; draft?: ReportDraft; selection?: Selection }
 
@@ -116,14 +116,14 @@ class Portal {
     finally { this.chatting.set(false); }
   }
 
-  async download(kind: ReportKind, start: string, end: string, reportUrl?: string) {
+  async download(kind: ReportKind, start: string, end: string, format: 'csv' | 'pdf' = 'csv', reportUrl?: string) {
     this.reportError.set('');
     this.reportBusy.set(true);
     const query = new URLSearchParams({ start, end });
     const terminal = this.terminal();
     if (terminal !== null) query.set('terminalId', String(terminal));
     try {
-      const response = await fetch(reportUrl ?? ('/api/reports/csv/' + kind + '?' + query));
+      const response = await fetch(reportUrl ?? ('/api/reports/' + format + '/' + kind + '?' + query));
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
         throw new ApiError(error.detail || 'Não foi possível baixar o relatório.', response.status);
@@ -131,7 +131,7 @@ class Portal {
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'aurora-' + kind + '-' + start + '.csv';
+      link.download = 'aurora-' + kind + '-' + start + '.' + format;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) { this.reportError.set(this.errorMessage(error)); }

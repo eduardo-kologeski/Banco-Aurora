@@ -45,7 +45,7 @@ public sealed class GeminiAgent(HttpClient http, IConfiguration config, ILogger<
                 new { name = names[1], description = "Consultar agenda de repasses pendentes",
                     parameters = new { type = "OBJECT", properties = (object)new { properties.start, properties.end, properties.terminalId },
                         required = new[] { "start", "end", "terminalId" } } },
-                new { name = names[2], description = "Gerar CSV dos créditos ou repasses previstos",
+                new { name = names[2], description = "Gerar relatório em CSV ou PDF dos créditos ou repasses previstos",
                     parameters = new { type = "OBJECT", properties = (object)properties,
                         required = new[] { "start", "end", "terminalId", "kind" } } }
             } } }
