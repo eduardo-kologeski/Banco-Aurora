@@ -12,6 +12,8 @@ A URL será registrada após a primeira publicação verificada.
 
 Na agenda, confira o saldo líquido pendente até o último dia do mês, com vencidos em separado. Pergunte **Quanto ainda tenho a receber até o fim do mês?** para comparar com o chat.
 
+Na seção **Relatórios**, selecione o tipo e o período e baixe o CSV. No chat, use **Exporte um CSV do que recebi hoje** ou **Gere um CSV do que tenho a receber até o fim do mês**. O CSV de previsão cobre os repasses pendentes do período. A agenda apresenta os vencidos separadamente.
+
 O portal usa um Single Agent simulado. A ferramenta tipada `consultarRecebimentos` chama o mesmo serviço usado pelo painel. A sessão determina o estabelecimento. A API valida cada filtro de maquininha. Os créditos usam a data efetiva, as vendas usam a data da transação e os valores monetários são calculados em decimal.
 
 ## Publicação

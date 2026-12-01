@@ -68,6 +68,39 @@ for (const demo of [
     assert.equal(daily.length, daysLeft < 2 ? 0 : terminalId ? 1 : 2);
   }
 
+  for (const { kind, path, message, field } of [
+    { kind: 'credits', path: '/api/receipts/today', message: 'Exporte um CSV do que recebi hoje', field: 'receipts' },
+    { kind: 'forecast', path: '/api/agenda', message: 'Gere um CSV do que tenho a receber até o fim do mês', field: 'agenda' },
+  ]) {
+    const terminalId = demo.ids[0];
+    const dashboard = await (await call(path + '?terminalId=' + terminalId, { cookie })).json();
+    const response = await call('/api/chat', { cookie, method: 'POST', body: { message, terminalId } });
+    assert.equal(response.status, 200);
+    const { report } = await response.json();
+    const queryChat = await call('/api/chat', {
+      cookie, method: 'POST',
+      body: { terminalId, message: kind === 'credits' ? 'Quanto recebi hoje?' : 'Quanto ainda tenho a receber até o fim do mês?' },
+    });
+    assert.equal((await queryChat.json())[field].total, dashboard.total);
+    assert.equal(report.total, dashboard.total);
+    assert.equal(report.kind, kind);
+    const file = await call(report.url, { cookie });
+    assert.equal(file.status, 200);
+    assert.match(file.headers.get('content-type'), /text\/csv/);
+    const csv = await file.text();
+    assert.ok(csv.includes('"Maquininha";"' + dashboard.terminal + '"'));
+    assert.ok(csv.includes('"Total";"";"";"";"' + report.total.toFixed(2).replace('.', ',') + '"'));
+    assert.equal((await call(report.url.replace('terminalId=' + terminalId, 'terminalId=' + demo.other), { cookie })).status, 400);
+    assert.equal((await call(report.url)).status, 401);
+  }
+  const clarification = await call('/api/chat', {
+    cookie, method: 'POST', body: { message: 'Gere um CSV do que recebi' },
+  });
+  const { draft } = await clarification.json();
+  assert.deepEqual(draft, { kind: 'credits', start: null, end: null });
+  const followUp = await call('/api/chat', { cookie, method: 'POST', body: { message: 'hoje', draft } });
+  assert.equal((await followUp.json()).report.total, demo.total);
+
   assert.equal((await call('/api/agenda?terminalId=' + demo.other, { cookie })).status, 400);
   assert.equal((await call('/api/receipts/today?terminalId=' + demo.other, { cookie })).status, 400);
   assert.equal((await call('/api/chat', {

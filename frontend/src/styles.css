@@ -36,6 +36,8 @@ label {display:block;font-size:.88rem;font-weight:650;margin-bottom:.2rem}
 .error {color:#9d281c}
 .agenda {margin-top:1rem}
 .agenda-row {display:flex;justify-content:space-between;gap:1rem;padding:.5rem 0;border-bottom:1px solid var(--line)}
-.agenda-question {margin-top:.45rem}
+ .agenda-question {margin-top:.45rem}
+.report-fields {display:flex;flex-wrap:wrap;gap:.65rem;margin:.75rem 0}
+.report-fields input,.report-fields select {display:block}
 @media (max-width:730px) {.layout {grid-template-columns:1fr}}
 @media (max-width:420px) {.metrics {grid-template-columns:1fr}.account span {display:none}}

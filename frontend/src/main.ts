@@ -5,7 +5,10 @@ interface Session { merchant: string; terminals: { id: number; name: string }[] 
 interface ReceiptRow { saleId: string; installment: number; date: string; terminal: string; net: number }
 interface Receipts { start: string; end: string; terminal: string | null; total: number; sold: number; rows: ReceiptRow[] }
 type Agenda = Omit<Receipts, 'sold'> & { overdueTotal: number; overdue: ReceiptRow[] };
-interface Reply { message: string; receipts?: Receipts; agenda?: Agenda }
+type ReportKind = 'credits' | 'forecast';
+interface ReportDraft { kind: ReportKind | null; start: string | null; end: string | null }
+interface ReportLink { kind: ReportKind; start: string; end: string; terminal: string | null; total: number; url: string }
+interface Reply { message: string; receipts?: Receipts; agenda?: Agenda; report?: ReportLink; draft?: ReportDraft }
 
 class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -35,6 +38,8 @@ class Portal {
   readonly reply = signal<Reply | null>(null);
   readonly error = signal('');
   readonly chatError = signal('');
+  readonly reportError = signal('');
+  readonly reportBusy = signal(false);
   readonly busy = signal(true);
   readonly chatting = signal(false);
   readonly terminal = signal<number | null>(null);
@@ -73,6 +78,7 @@ class Portal {
       this.terminal.set(null);
       this.error.set('');
       this.chatError.set('');
+      this.reportError.set('');
     } catch (error) { this.report(error); }
     finally { this.busy.set(false); }
   }
@@ -100,12 +106,35 @@ class Portal {
   }
 
   async chat(message: string) {
+    const draft = this.reply()?.draft;
     this.chatting.set(true);
     this.chatError.set('');
     this.reply.set(null);
-    try { this.reply.set(await request<Reply>('chat', 'POST', { message, terminalId: this.terminal() })); }
+    try { this.reply.set(await request<Reply>('chat', 'POST', { message, terminalId: this.terminal(), draft })); }
     catch (error) { this.chatError.set(this.errorMessage(error)); }
     finally { this.chatting.set(false); }
+  }
+
+  async download(kind: ReportKind, start: string, end: string, reportUrl?: string) {
+    this.reportError.set('');
+    this.reportBusy.set(true);
+    const query = new URLSearchParams({ start, end });
+    const terminal = this.terminal();
+    if (terminal !== null) query.set('terminalId', String(terminal));
+    try {
+      const response = await fetch(reportUrl ?? ('/api/reports/csv/' + kind + '?' + query));
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new ApiError(error.detail || 'Não foi possível baixar o relatório.', response.status);
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'aurora-' + kind + '-' + start + '.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) { this.reportError.set(this.errorMessage(error)); }
+    finally { this.reportBusy.set(false); }
   }
 
   period(result: { start: string; end: string }) {

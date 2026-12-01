@@ -17,6 +17,10 @@ builder.Services.AddScoped<Agenda>();
 builder.Services.AddScoped<AgendaTool>();
 builder.Services.AddScoped<ReceiptTool>();
 builder.Services.AddScoped<SingleAgent>();
+builder.Services.AddScoped<Reports>();
+builder.Services.AddScoped<ReportTool>();
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(
+    new System.Text.Json.Serialization.JsonStringEnumConverter<ReportKind>(System.Text.Json.JsonNamingPolicy.CamelCase, false)));
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
     options.Cookie.Name = "aurora.demo";
@@ -123,8 +127,25 @@ portal.MapPost("/chat", async (ChatInput input, ClaimsPrincipal user, BusinessCl
     if (input.Message is null || input.Message.Trim().Length is 0 or > 500)
         return Results.Problem("Envie uma mensagem entre 1 e 500 caracteres.", statusCode: 400);
     var today = clock.Today;
-    if (SingleAgent.IsTodayQuestion(input.Message) || SingleAgent.IsAgendaQuestion(input.Message)) await demo.EnsureDay(today, ct);
+    if (SingleAgent.IsTodayQuestion(input.Message) || SingleAgent.IsAgendaQuestion(input.Message)
+        || ReportIntent.IsReportRequest(input.Message) || input.Draft is not null)
+        await demo.EnsureDay(today, ct);
     return Results.Ok(await agent.Reply(MerchantId(user), input, today, ct));
+});
+
+portal.MapGet("/reports/csv/{kind}", async (string kind, DateOnly start, DateOnly end, int? terminalId,
+    ClaimsPrincipal user, BusinessClock clock, DemoData demo, Reports reports, CancellationToken ct) =>
+{
+    var type = kind switch
+    {
+        "credits" => ReportKind.Credits,
+        "forecast" => ReportKind.Forecast,
+        _ => throw new InvalidFilter("Tipo de relatório inválido.")
+    };
+    var today = clock.Today;
+    await demo.EnsureDay(today, ct);
+    var report = await reports.Query(MerchantId(user), new(type, start, end, terminalId), today, ct);
+    return Results.File(Reports.Csv(report), "text/csv; charset=utf-8", $"aurora-{kind}-{Reports.Iso(start)}.csv");
 });
 
 app.MapFallback("/api/{**path}", () => Results.NotFound());
