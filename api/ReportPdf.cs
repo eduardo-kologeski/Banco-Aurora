@@ -73,7 +73,7 @@ public sealed class ReportFontResolver : IFontResolver
     {
         var path = OperatingSystem.IsWindows()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), faceName == "bold" ? "arialbd.ttf" : "arial.ttf")
-            : "/usr/share/fonts/truetype/liberation2/LiberationSans-" + (faceName == "bold" ? "Bold.ttf" : "Regular.ttf");
+            : "/usr/local/share/aurora/fonts/LiberationSans-" + (faceName == "bold" ? "Bold.ttf" : "Regular.ttf");
         return File.ReadAllBytes(path);
     }
 }
