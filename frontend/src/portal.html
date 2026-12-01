@@ -1,7 +1,7 @@
 <header class="top">
   <div class="brand"><span aria-hidden="true">◒</span> Banco Aurora</div>
   @if (session(); as account) {
-    <div class="account"><span>{{ account.merchant }}</span><button class="quiet" (click)="logout()" [disabled]="busy() || chatting()">Sair</button></div>
+    <div class="account"><span>{{ account.merchant }}</span><button class="quiet" (click)="logout()" [disabled]="busy() || chatting() || reportBusy()">Sair</button></div>
   }
 </header>
 <main>
@@ -50,6 +50,24 @@
           } @empty { <p>Nenhum repasse vencido.</p> }
         </article>
       }
+      @if (receipts(); as today) {
+        <article class="card agenda">
+          <h2>Relatórios</h2>
+          <p>O arquivo usa a maquininha selecionada no painel.</p>
+          <form (submit)="$event.preventDefault(); download(kind.value === 'forecast' ? 'forecast' : 'credits', start.value, end.value)">
+            <div class="report-fields">
+              <label>Tipo<select #kind (change)="end.value = kind.value === 'forecast' ? (agenda()?.end || today.end) : today.end">
+                <option value="credits">Créditos efetivados</option>
+                <option value="forecast">Repasses previstos</option>
+              </select></label>
+              <label>Início<input #start type="date" [value]="today.start" required></label>
+              <label>Fim<input #end type="date" [value]="today.end" required></label>
+            </div>
+            <button [disabled]="reportBusy() || busy()">Baixar CSV</button>
+          </form>
+          @if (reportError()) { <p class="error" role="alert">{{ reportError() }}</p> }
+        </article>
+      }
     </section>
     <section class="card chat" aria-labelledby="chat-title">
       <h2 id="chat-title">Assistente Aurora</h2>
@@ -63,6 +81,12 @@
             <strong>{{ money.format(data.total) }}</strong>
             <small>{{ period(data) }} · {{ data.terminal || 'Todas as maquininhas' }}</small>
           }
+          @if (answer.report; as report) {
+            <strong>{{ money.format(report.total) }}</strong>
+            <small>{{ period(report) }} · {{ report.terminal || 'Todas as maquininhas' }}</small>
+            <button (click)="download(report.kind, report.start, report.end, report.url)" [disabled]="reportBusy()">Baixar CSV</button>
+          }
+          @if (answer.draft) { <button class="quiet" (click)="reply.set(null)">Cancelar pedido</button> }
           @if (answer.agenda; as data) {
             <p>Vencidos <b>{{ money.format(data.overdueTotal) }}</b></p>
             @for (row of data.rows; track row.saleId + '-' + row.installment) {
