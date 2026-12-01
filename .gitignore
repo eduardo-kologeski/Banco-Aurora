@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/.angular/
+**/dist/
+.env
+!.env.example
+api/wwwroot/

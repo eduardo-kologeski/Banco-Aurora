@@ -1,0 +1,127 @@
+using System.Security.Claims;
+using Aurora;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+var connection = builder.Configuration.GetConnectionString("Aurora")
+    ?? "Host=localhost;Database=aurora;Username=aurora;Password=aurora";
+builder.Services.AddDbContext<AuroraDb>(options => options.UseNpgsql(connection));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<BusinessClock>();
+builder.Services.AddScoped<DemoData>();
+builder.Services.AddScoped<Receipts>();
+builder.Services.AddScoped<ReceiptTool>();
+builder.Services.AddScoped<SingleAgent>();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+{
+    options.Cookie.Name = "aurora.demo";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.Events.OnRedirectToLogin = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    };
+});
+builder.Services.AddAuthorization();
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.None);
+
+var app = builder.Build();
+if (app.Configuration.GetValue<bool>("Database:Migrate") || args.Contains("--migrate-only"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AuroraDb>().Database.MigrateAsync();
+    if (args.Contains("--migrate-only")) return;
+}
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Correlation-Id"] = context.TraceIdentifier;
+    var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
+    using var scope = logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = context.TraceIdentifier });
+    try
+    {
+        await next();
+    }
+    catch (InvalidFilter ex)
+    {
+        await Results.Problem(ex.Message, statusCode: 400).ExecuteAsync(context);
+    }
+    catch (Exception ex) when (!context.Response.HasStarted && !context.RequestAborted.IsCancellationRequested)
+    {
+        logger.LogError("Falha {ErrorType} na operação {Endpoint}. Correlação {CorrelationId}",
+            ex.GetType().Name, context.GetEndpoint()?.DisplayName, context.TraceIdentifier);
+        await Results.Problem("O serviço está indisponível. Tente novamente.", statusCode: 503).ExecuteAsync(context);
+    }
+});
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
+
+var api = app.MapGroup("/api");
+api.MapGet("/health", async (AuroraDb db, CancellationToken ct) =>
+    await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ok", commit = app.Configuration["RENDER_GIT_COMMIT"] }) : Results.StatusCode(503));
+
+api.MapPost("/session", async (LoginInput input, HttpContext context, AuroraDb db, CancellationToken ct) =>
+{
+    var user = await db.Users.FindAsync([input.Account ?? ""], ct);
+    if (user is null) return Results.Unauthorized();
+
+    var identity = new ClaimsIdentity([
+        new Claim(ClaimTypes.Name, user.Login),
+        new Claim("merchant", user.MerchantId.ToString(System.Globalization.CultureInfo.InvariantCulture))
+    ], CookieAuthenticationDefaults.AuthenticationScheme);
+    await context.SignInAsync(new ClaimsPrincipal(identity));
+    return Results.NoContent();
+});
+
+var portal = api.MapGroup("").RequireAuthorization();
+portal.MapDelete("/session", async (HttpContext context) =>
+{
+    await context.SignOutAsync();
+    return Results.NoContent();
+});
+portal.MapGet("/session", async (ClaimsPrincipal user, AuroraDb db, CancellationToken ct) =>
+{
+    var id = MerchantId(user);
+    var merchant = await db.Merchants.Where(m => m.Id == id).Select(m => m.Name).SingleAsync(ct);
+    var terminals = await db.Terminals.Where(t => t.MerchantId == id).OrderBy(t => t.Id)
+        .Select(t => new { t.Id, t.Name }).ToListAsync(ct);
+    return Results.Ok(new { merchant, terminals });
+});
+portal.MapGet("/receipts/today", async (int? terminalId, ClaimsPrincipal user, BusinessClock clock,
+    DemoData demo, Receipts receipts, CancellationToken ct) =>
+{
+    var today = clock.Today;
+    await demo.EnsureDay(today, ct);
+    return Results.Ok(await receipts.Query(MerchantId(user), new(today, today, terminalId), ct));
+});
+portal.MapPost("/chat", async (ChatInput input, ClaimsPrincipal user, BusinessClock clock,
+    DemoData demo, SingleAgent agent, CancellationToken ct) =>
+{
+    if (input.Message is null || input.Message.Trim().Length is 0 or > 500)
+        return Results.Problem("Envie uma mensagem entre 1 e 500 caracteres.", statusCode: 400);
+    var today = clock.Today;
+    if (SingleAgent.IsTodayQuestion(input.Message)) await demo.EnsureDay(today, ct);
+    return Results.Ok(await agent.Reply(MerchantId(user), input, today, ct));
+});
+
+app.MapFallback("/api/{**path}", () => Results.NotFound());
+app.MapFallbackToFile("index.html");
+await app.RunAsync();
+
+static int MerchantId(ClaimsPrincipal user) =>
+    int.Parse(user.FindFirstValue("merchant")!, System.Globalization.CultureInfo.InvariantCulture);
+
+record LoginInput(string? Account);

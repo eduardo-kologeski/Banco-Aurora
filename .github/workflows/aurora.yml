@@ -1,0 +1,81 @@
+name: Banco Aurora
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: aurora
+          POSTGRES_USER: aurora
+          POSTGRES_PASSWORD: aurora
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U aurora" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: dotnet test tests
+      - run: docker build -t aurora-ci .
+      - name: Verificar aplicação com PostgreSQL
+        run: |
+          docker run -d --name aurora --network host \
+            -e Database__Migrate=true aurora-ci
+          for attempt in {1..30}; do
+            if curl -fsS http://localhost:8080/api/health; then break; fi
+            sleep 2
+          done
+          node scripts/smoke.mjs
+      - if: failure()
+        run: docker logs aurora || true
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AURORA_URL != ''
+    needs: verify
+    runs-on: ubuntu-latest
+    concurrency:
+      group: aurora-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: ${{ vars.AURORA_URL }}
+    env:
+      AURORA_URL: ${{ vars.AURORA_URL }}
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      EXPECTED_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Publicar o commit validado
+        run: |
+          test -n "$RENDER_DEPLOY_HOOK"
+          curl -fsS -X POST --url-query "ref=$EXPECTED_COMMIT" "$RENDER_DEPLOY_HOOK" -o /dev/null
+      - name: Verificar a versão publicada
+        run: |
+          for attempt in {1..24}; do
+            if curl -fsS --max-time 65 "$AURORA_URL/api/health" | jq -e --arg sha "$EXPECTED_COMMIT" '.commit == $sha' > /dev/null; then
+              node scripts/smoke.mjs
+              exit $?
+            fi
+            sleep 15
+          done
+          exit 1
