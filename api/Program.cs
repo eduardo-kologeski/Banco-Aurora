@@ -11,7 +11,10 @@ builder.Services.AddDbContext<AuroraDb>(options => options.UseNpgsql(connection)
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<BusinessClock>();
 builder.Services.AddScoped<DemoData>();
+builder.Services.AddScoped<MerchantSales>();
 builder.Services.AddScoped<Receipts>();
+builder.Services.AddScoped<Agenda>();
+builder.Services.AddScoped<AgendaTool>();
 builder.Services.AddScoped<ReceiptTool>();
 builder.Services.AddScoped<SingleAgent>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
@@ -107,13 +110,20 @@ portal.MapGet("/receipts/today", async (int? terminalId, ClaimsPrincipal user, B
     await demo.EnsureDay(today, ct);
     return Results.Ok(await receipts.Query(MerchantId(user), new(today, today, terminalId), ct));
 });
+portal.MapGet("/agenda", async (int? terminalId, ClaimsPrincipal user, BusinessClock clock,
+    DemoData demo, Agenda agenda, CancellationToken ct) =>
+{
+    var today = clock.Today;
+    await demo.EnsureDay(today, ct);
+    return Results.Ok(await agenda.Query(MerchantId(user), new(today, Agenda.MonthEnd(today), terminalId), today, ct));
+});
 portal.MapPost("/chat", async (ChatInput input, ClaimsPrincipal user, BusinessClock clock,
     DemoData demo, SingleAgent agent, CancellationToken ct) =>
 {
     if (input.Message is null || input.Message.Trim().Length is 0 or > 500)
         return Results.Problem("Envie uma mensagem entre 1 e 500 caracteres.", statusCode: 400);
     var today = clock.Today;
-    if (SingleAgent.IsTodayQuestion(input.Message)) await demo.EnsureDay(today, ct);
+    if (SingleAgent.IsTodayQuestion(input.Message) || SingleAgent.IsAgendaQuestion(input.Message)) await demo.EnsureDay(today, ct);
     return Results.Ok(await agent.Reply(MerchantId(user), input, today, ct));
 });
 

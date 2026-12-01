@@ -10,7 +10,9 @@ A URL será registrada após a primeira publicação verificada.
 2. Confira **Líquido recebido** na visão geral e pergunte **Quanto recebi hoje?** no Assistente Aurora.
 3. Selecione uma maquininha e repita a pergunta. O chat usa o filtro do painel e apresenta a data efetivamente consultada em São Paulo.
 
-A entrega 1 tem um Single Agent simulado. A ferramenta tipada `consultarRecebimentos` chama o mesmo serviço usado pelo painel. A sessão determina o estabelecimento. A API valida cada filtro de maquininha. Os créditos usam a data efetiva, as vendas usam a data da transação e os valores monetários são calculados em decimal.
+Na agenda, confira o saldo líquido pendente até o último dia do mês, com vencidos em separado. Pergunte **Quanto ainda tenho a receber até o fim do mês?** para comparar com o chat.
+
+O portal usa um Single Agent simulado. A ferramenta tipada `consultarRecebimentos` chama o mesmo serviço usado pelo painel. A sessão determina o estabelecimento. A API valida cada filtro de maquininha. Os créditos usam a data efetiva, as vendas usam a data da transação e os valores monetários são calculados em decimal.
 
 ## Publicação
 

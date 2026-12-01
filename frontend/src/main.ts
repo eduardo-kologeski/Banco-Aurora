@@ -4,7 +4,8 @@ import { bootstrapApplication } from '@angular/platform-browser';
 interface Session { merchant: string; terminals: { id: number; name: string }[] }
 interface ReceiptRow { saleId: string; installment: number; date: string; terminal: string; net: number }
 interface Receipts { start: string; end: string; terminal: string | null; total: number; sold: number; rows: ReceiptRow[] }
-interface Reply { message: string; receipts?: Receipts }
+type Agenda = Omit<Receipts, 'sold'> & { overdueTotal: number; overdue: ReceiptRow[] };
+interface Reply { message: string; receipts?: Receipts; agenda?: Agenda }
 
 class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -30,6 +31,7 @@ async function request<T>(path: string, method = 'GET', body?: object): Promise<
 class Portal {
   readonly session = signal<Session | null>(null);
   readonly receipts = signal<Receipts | null>(null);
+  readonly agenda = signal<Agenda | null>(null);
   readonly reply = signal<Reply | null>(null);
   readonly error = signal('');
   readonly chatError = signal('');
@@ -66,6 +68,7 @@ class Portal {
       await request('session', 'DELETE');
       this.session.set(null);
       this.receipts.set(null);
+      this.agenda.set(null);
       this.reply.set(null);
       this.terminal.set(null);
       this.error.set('');
@@ -84,9 +87,16 @@ class Portal {
   async refresh() {
     this.error.set('');
     this.receipts.set(null);
+    this.agenda.set(null);
     const terminal = this.terminal();
-    try { this.receipts.set(await request<Receipts>('receipts/today' + (terminal ? '?terminalId=' + terminal : ''))); }
-    catch (error) { this.report(error); }
+    const suffix = terminal ? '?terminalId=' + terminal : '';
+    try {
+      const [receipts, agenda] = await Promise.all([
+        request<Receipts>('receipts/today' + suffix), request<Agenda>('agenda' + suffix),
+      ]);
+      this.receipts.set(receipts);
+      this.agenda.set(agenda);
+    } catch (error) { this.report(error); }
   }
 
   async chat(message: string) {
@@ -98,7 +108,7 @@ class Portal {
     finally { this.chatting.set(false); }
   }
 
-  period(result: Receipts) {
+  period(result: { start: string; end: string }) {
     const start = this.date.format(new Date(result.start));
     return result.start === result.end ? start : start + ' a ' + this.date.format(new Date(result.end));
   }
