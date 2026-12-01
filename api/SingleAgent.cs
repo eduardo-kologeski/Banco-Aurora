@@ -26,7 +26,7 @@ public sealed class SingleAgent(ReceiptTool receipts, AgendaTool agenda, ReportT
             var draft = decision.Draft!;
             var filter = new ReportInput(draft.Kind!.Value, draft.Start!.Value, draft.End!.Value, input.TerminalId);
             var report = await reports.GerarRelatorio(merchantId, filter, today, ct);
-            return new(report.Count == 0 ? "Nenhum registro no período. O CSV está disponível." : "CSV disponível.",
+            return new(report.Count == 0 ? "Nenhum registro no período. Os arquivos estão disponíveis." : "Arquivos disponíveis.",
                 Report: report);
         }
         if (IsAgendaQuestion(message))
@@ -41,6 +41,6 @@ public sealed class SingleAgent(ReceiptTool receipts, AgendaTool agenda, ReportT
             var result = await receipts.ConsultarRecebimentos(merchantId, new(today, today, input.TerminalId), ct);
             return new(result.Rows.Count == 0 ? "Nenhum crédito encontrado no período." : "Créditos efetivados no período.", result);
         }
-        return new("Pergunte “Quanto recebi hoje?” ou “Quanto ainda tenho a receber até o fim do mês?”. Você também pode pedir um CSV.");
+        return new("Pergunte “Quanto recebi hoje?” ou “Quanto ainda tenho a receber até o fim do mês?”. Você também pode pedir um CSV ou PDF.");
     }
 }

@@ -92,6 +92,11 @@ for (const demo of [
     assert.ok(csv.includes('"Total";"";"";"";"' + report.total.toFixed(2).replace('.', ',') + '"'));
     assert.equal((await call(report.url.replace('terminalId=' + terminalId, 'terminalId=' + demo.other), { cookie })).status, 400);
     assert.equal((await call(report.url)).status, 401);
+    const pdf = await call(report.pdfUrl, { cookie });
+    assert.equal(pdf.status, 200);
+    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+    assert.equal((await call(report.pdfUrl.replace('terminalId=' + terminalId, 'terminalId=' + demo.other), { cookie })).status, 400);
   }
   const clarification = await call('/api/chat', {
     cookie, method: 'POST', body: { message: 'Gere um CSV do que recebi' },
