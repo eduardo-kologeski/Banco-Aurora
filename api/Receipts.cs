@@ -9,9 +9,11 @@ public record ReceiptResult(DateOnly Start, DateOnly End, int? TerminalId, strin
 
 public sealed class InvalidFilter(string message) : Exception(message);
 
-public sealed class Receipts(AuroraDb db)
+public record SalesScope(string? Terminal, IQueryable<Sale> Sales);
+
+public sealed class MerchantSales(AuroraDb db)
 {
-    public async Task<ReceiptResult> Query(int merchantId, ReceiptInput input, CancellationToken ct)
+    public async Task<SalesScope> Resolve(int merchantId, ReceiptInput input, CancellationToken ct)
     {
         if (input.Start > input.End)
             throw new InvalidFilter("O início deve ser anterior ou igual ao fim do período.");
@@ -25,21 +27,28 @@ public sealed class Receipts(AuroraDb db)
             terminals = terminals.Where(t => t.Id == id);
         }
 
-        var sales = from sale in db.Sales
-                    join t in terminals on sale.TerminalId equals t.Id
-                    select new { sale, t.Name };
+        var sales = db.Sales.Where(s => terminals.Any(t => t.Id == s.TerminalId));
+        return new(terminal?.Name, sales);
+    }
+}
 
-        var sold = await sales.Where(x => x.sale.Date >= input.Start && x.sale.Date <= input.End)
-            .SumAsync(x => x.sale.Gross, ct);
+public sealed class Receipts(AuroraDb db, MerchantSales sales)
+{
+    public async Task<ReceiptResult> Query(int merchantId, ReceiptInput input, CancellationToken ct)
+    {
+        var scope = await sales.Resolve(merchantId, input, ct);
+        var sold = await scope.Sales.Where(x => x.Date >= input.Start && x.Date <= input.End)
+            .SumAsync(x => x.Gross, ct);
 
         var rows = await (from r in db.Receivables
-                          join s in sales on r.SaleId equals s.sale.Id
+                          join s in scope.Sales on r.SaleId equals s.Id
+                          join t in db.Terminals on s.TerminalId equals t.Id
                           where r.Credited >= input.Start && r.Credited <= input.End
                           orderby r.Credited, r.SaleId, r.Installment
-                          select new ReceiptRow(r.SaleId, r.Installment, r.Credited!.Value, s.Name, r.Net))
+                          select new ReceiptRow(r.SaleId, r.Installment, r.Credited!.Value, t.Name, r.Net))
             .ToListAsync(ct);
 
-        return new(input.Start, input.End, input.TerminalId, terminal?.Name, rows.Sum(r => r.Net), sold, rows);
+        return new(input.Start, input.End, input.TerminalId, scope.Terminal, rows.Sum(r => r.Net), sold, rows);
     }
 }
 
@@ -49,24 +58,5 @@ public sealed class ReceiptTool(Receipts receipts, ILogger<ReceiptTool> log)
     {
         log.LogInformation("Ferramenta {Tool}", "consultarRecebimentos");
         return receipts.Query(merchantId, input, ct);
-    }
-}
-
-public record ChatInput(string? Message, int? TerminalId);
-public record ChatResult(string Message, ReceiptResult? Receipts = null);
-
-public sealed class SingleAgent(ReceiptTool tool)
-{
-    public static bool IsTodayQuestion(string message) =>
-        message.Contains("hoje", StringComparison.OrdinalIgnoreCase)
-        && message.Contains("recebi", StringComparison.OrdinalIgnoreCase);
-
-    public async Task<ChatResult> Reply(int merchantId, ChatInput input, DateOnly today, CancellationToken ct)
-    {
-        if (!IsTodayQuestion(input.Message ?? ""))
-            return new("Para consultar os créditos de hoje, pergunte “Quanto recebi hoje?”.");
-
-        var result = await tool.ConsultarRecebimentos(merchantId, new(today, today, input.TerminalId), ct);
-        return new(result.Rows.Count == 0 ? "Nenhum crédito encontrado no período." : "Créditos efetivados no período.", result);
     }
 }

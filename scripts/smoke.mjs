@@ -48,6 +48,27 @@ for (const demo of [
     assert.deepEqual((await chat.json()).receipts, result);
   }
 
+  for (const terminalId of [null, demo.ids[0]]) {
+    const suffix = terminalId ? '?terminalId=' + terminalId : '';
+    const agenda = await call('/api/agenda' + suffix, { cookie });
+    assert.equal(agenda.status, 200);
+    const result = await agenda.json();
+    const chat = await call('/api/chat', {
+      cookie, method: 'POST', body: { message: 'Quanto ainda tenho a receber até o fim do mês?', terminalId },
+    });
+    assert.equal(chat.status, 200);
+    assert.deepEqual((await chat.json()).agenda, result);
+    assert.ok(result.overdueTotal >= (terminalId ? demo.filtered : demo.total));
+    assert.ok(result.rows.every(row => row.date >= result.start && row.date <= result.end));
+    assert.ok(result.overdue.every(row => row.date < result.start));
+    const day = result.start.replaceAll('-', '');
+    const daily = result.rows.filter(row => row.saleId.startsWith('demo-' + day + '-'));
+    assert.ok(daily.every(row => row.installment === 2 && !row.saleId.endsWith('-anterior')));
+    const daysLeft = Number(result.end.slice(-2)) - Number(result.start.slice(-2));
+    assert.equal(daily.length, daysLeft < 2 ? 0 : terminalId ? 1 : 2);
+  }
+
+  assert.equal((await call('/api/agenda?terminalId=' + demo.other, { cookie })).status, 400);
   assert.equal((await call('/api/receipts/today?terminalId=' + demo.other, { cookie })).status, 400);
   assert.equal((await call('/api/chat', {
     cookie, method: 'POST', body: { message: 'Quanto recebi hoje?', terminalId: demo.other },

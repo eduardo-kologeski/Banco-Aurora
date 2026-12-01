@@ -21,6 +21,13 @@ public class ReceiptTests
         Assert.Equal(DateOnly.Parse(date), clock.Today);
     }
 
+    [Theory]
+    [InlineData("2028-02-01", "2028-02-29")]
+    [InlineData("2026-12-31", "2026-12-31")]
+    [InlineData("2027-01-01", "2027-01-31")]
+    public void Month_end_is_inclusive(string date, string expected) =>
+        Assert.Equal(DateOnly.Parse(expected), Agenda.MonthEnd(DateOnly.Parse(date)));
+
     private sealed class FixedTime(DateTimeOffset utc) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utc;

@@ -35,17 +35,39 @@
           } @else { <p>Nenhum crédito encontrado no período.</p> }
         </article>
       } @else if (busy()) { <p role="status">Consultando créditos…</p> }
+      @if (agenda(); as data) {
+        <article class="card agenda">
+          <h2>Agenda de recebíveis</h2>
+          <p>{{ period(data) }} · {{ data.terminal || 'Todas as maquininhas' }}</p>
+          <p>Total líquido previsto <strong>{{ money.format(data.total) }}</strong></p>
+          @for (row of data.rows; track row.saleId + '-' + row.installment) {
+            <div class="agenda-row"><span>{{ period({ start: row.date, end: row.date }) }} · {{ row.terminal }} · Parcela {{ row.installment }}</span><strong>{{ money.format(row.net) }}</strong></div>
+          } @empty { <p>Nenhum repasse previsto no período.</p> }
+          <h3>Repasses vencidos</h3>
+          <p>Total líquido vencido <strong>{{ money.format(data.overdueTotal) }}</strong></p>
+          @for (row of data.overdue; track row.saleId + '-' + row.installment) {
+            <div class="agenda-row"><span>{{ period({ start: row.date, end: row.date }) }} · {{ row.terminal }} · Parcela {{ row.installment }}</span><strong>{{ money.format(row.net) }}</strong></div>
+          } @empty { <p>Nenhum repasse vencido.</p> }
+        </article>
+      }
     </section>
     <section class="card chat" aria-labelledby="chat-title">
       <h2 id="chat-title">Assistente Aurora</h2>
-      <p>Consulte os créditos usando o filtro do painel.</p>
+      <p>Consulte os créditos e os repasses usando o filtro do painel.</p>
       <button class="suggestion" [disabled]="chatting() || busy()" (click)="chat('Quanto recebi hoje?')">Quanto recebi hoje?</button>
+      <button class="suggestion agenda-question" [disabled]="chatting() || busy()" (click)="chat('Quanto ainda tenho a receber até o fim do mês?')">Quanto ainda tenho a receber até o fim do mês?</button>
       @if (reply(); as answer) {
         <div class="answer" role="status">
           <p>{{ answer.message }}</p>
-          @if (answer.receipts; as data) {
+          @if (answer.receipts || answer.agenda; as data) {
             <strong>{{ money.format(data.total) }}</strong>
             <small>{{ period(data) }} · {{ data.terminal || 'Todas as maquininhas' }}</small>
+          }
+          @if (answer.agenda; as data) {
+            <p>Vencidos <b>{{ money.format(data.overdueTotal) }}</b></p>
+            @for (row of data.rows; track row.saleId + '-' + row.installment) {
+              <small>{{ period({ start: row.date, end: row.date }) }} · {{ row.terminal }} · {{ money.format(row.net) }}</small>
+            }
           }
         </div>
       }
