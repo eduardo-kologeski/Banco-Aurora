@@ -1,5 +1,23 @@
 # Banco Aurora — Gestão de Maquininhas
 
-Portal demonstrativo de um banco fictício para consultar créditos, acompanhar repasses e exportar relatórios de maquininhas. A aplicação utiliza exclusivamente dados fictícios.
+Portal demonstrativo de um banco fictício. A aplicação usa exclusivamente dados fictícios e oferece duas sessões públicas de demonstração.
 
-As entregas são acompanhadas nas [issues do projeto](https://github.com/eduardo-kologeski/Banco-Aurora/issues).
+## Usar a demonstração
+
+A URL será registrada após a primeira publicação verificada.
+
+1. Entre como **Café Horizonte** ou **Papelaria Ipê**.
+2. Confira **Líquido recebido** na visão geral e pergunte **Quanto recebi hoje?** no Assistente Aurora.
+3. Selecione uma maquininha e repita a pergunta. O chat usa o filtro do painel e apresenta a data efetivamente consultada em São Paulo.
+
+A entrega 1 tem um Single Agent simulado. A ferramenta tipada `consultarRecebimentos` chama o mesmo serviço usado pelo painel. A sessão determina o estabelecimento. A API valida cada filtro de maquininha. Os créditos usam a data efetiva, as vendas usam a data da transação e os valores monetários são calculados em decimal.
+
+## Publicação
+
+O Dockerfile compila o Angular e o serve pela API .NET, no mesmo endereço. A configuração prevista usa [Render Free](https://render.com/docs/free) com HTTPS e subdomínio gratuito e [Neon Free](https://neon.com/blog/neon-free-plan-1-gb-per-project) como PostgreSQL persistente. O Render suspende o serviço após 15 minutos sem tráfego. A primeira solicitação depois da suspensão pode demorar cerca de um minuto. Sem meio de pagamento, o Render pode suspender o serviço ou os builds até a renovação das cotas. O Neon Free inclui 1 GB por projeto.
+
+Configure o serviço Docker do Render para a branch `main`, com deploy automático do provedor desativado e health check em `/api/health`. Configure no Render `ConnectionStrings__Aurora` no formato Npgsql com TLS, e `Database__Migrate=true`. A API aplica as migrations versionadas no início, antes de aceitar tráfego. Os registros diários fictícios são inseridos de forma idempotente na primeira consulta do dia.
+
+Configure `AURORA_URL` como variável de repositório no GitHub Actions e `RENDER_DEPLOY_HOOK` como secret. O job de publicação envia o SHA aprovado ao Render e verifica a versão e as duas sessões pela URL. Os PRs executam build, xUnit, build do contêiner, migrations e teste de integração com PostgreSQL.
+
+Acompanhe as [issues das entregas](https://github.com/eduardo-kologeski/Banco-Aurora/issues).

@@ -1,0 +1,10 @@
+{
+  "version":1,
+  "cli":{"analytics":false},
+  "projects":{"portal":{"projectType":"application","root":"","sourceRoot":"src","architect":{
+    "build":{"builder":"@angular/build:application","options":{
+      "browser":"src/main.ts","index":"src/index.html","tsConfig":"tsconfig.json",
+      "outputPath":"dist/portal","styles":["src/styles.css"]
+    }}
+  }}}
+}

@@ -1,0 +1,72 @@
+<header class="top">
+  <div class="brand"><span aria-hidden="true">◒</span> Banco Aurora</div>
+  @if (session(); as account) {
+    <div class="account"><span>{{ account.merchant }}</span><button class="quiet" (click)="logout()" [disabled]="busy() || chatting()">Sair</button></div>
+  }
+</header>
+<main>
+@if (session(); as account) {
+  <div class="heading">
+    <div><p class="kicker">Maquininhas</p><h1>Visão geral</h1></div>
+    <div class="filter"><label for="terminal">Maquininha</label>
+      <select #chosen id="terminal" (change)="filter(chosen.value)" [disabled]="busy() || chatting()">
+        <option value="">Todas as maquininhas</option>
+        @for (item of account.terminals; track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+      </select>
+    </div>
+  </div>
+  @if (error()) { <p role="alert" class="error">{{ error() }} <button class="quiet" (click)="filter(terminal()?.toString() || '')">Tentar novamente</button></p> }
+  <div class="layout">
+    <section aria-label="Resumo e créditos">
+      @if (receipts(); as data) {
+        <div class="metrics">
+          <article class="metric featured"><p>Líquido recebido</p><strong>{{ money.format(data.total) }}</strong><small>{{ period(data) }} · {{ data.terminal || 'Todas as maquininhas' }}</small></article>
+          <article class="metric"><p>Vendas brutas</p><strong>{{ money.format(data.sold) }}</strong><small>{{ period(data) }} · Data da venda</small></article>
+        </div>
+        <article class="card credits">
+          <h2>Créditos efetivados</h2>
+          @if (data.rows.length) {
+            <table>
+              <thead><tr><th>Maquininha</th><th>Parcela</th><th>Valor líquido</th></tr></thead>
+              <tbody>@for (row of data.rows; track row.saleId + '-' + row.installment) {
+                <tr><td>{{ row.terminal }}</td><td>{{ row.installment }}</td><td>{{ money.format(row.net) }}</td></tr>
+              }</tbody>
+            </table>
+          } @else { <p>Nenhum crédito encontrado no período.</p> }
+        </article>
+      } @else if (busy()) { <p role="status">Consultando créditos…</p> }
+    </section>
+    <section class="card chat" aria-labelledby="chat-title">
+      <h2 id="chat-title">Assistente Aurora</h2>
+      <p>Consulte os créditos usando o filtro do painel.</p>
+      <button class="suggestion" [disabled]="chatting() || busy()" (click)="chat('Quanto recebi hoje?')">Quanto recebi hoje?</button>
+      @if (reply(); as answer) {
+        <div class="answer" role="status">
+          <p>{{ answer.message }}</p>
+          @if (answer.receipts; as data) {
+            <strong>{{ money.format(data.total) }}</strong>
+            <small>{{ period(data) }} · {{ data.terminal || 'Todas as maquininhas' }}</small>
+          }
+        </div>
+      }
+      @if (chatError()) { <p class="error" role="alert">{{ chatError() }}</p> }
+      <form (submit)="$event.preventDefault(); chat(question.value)">
+        <label for="question">Sua pergunta</label>
+        <input #question id="question" required maxlength="500" placeholder="Digite uma pergunta">
+        <button [disabled]="chatting() || busy()">{{ chatting() ? 'Consultando…' : 'Enviar' }}</button>
+      </form>
+    </section>
+  </div>
+} @else {
+  <section class="card login">
+    <p class="kicker">Portal de demonstração</p>
+    <h1>Gestão de maquininhas</h1>
+    <p>Escolha um estabelecimento fictício para consultar os créditos de hoje.</p>
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    <div class="accounts">
+      <button [disabled]="busy()" (click)="login('cafe')">Entrar como Café Horizonte</button>
+      <button class="outline" [disabled]="busy()" (click)="login('papelaria')">Entrar como Papelaria Ipê</button>
+    </div>
+  </section>
+}
+</main>
