@@ -54,7 +54,7 @@
         <article class="card agenda">
           <h2>Relatórios</h2>
           <p>O arquivo usa a maquininha selecionada no painel.</p>
-          <form (submit)="$event.preventDefault(); download(kind.value === 'forecast' ? 'forecast' : 'credits', start.value, end.value)">
+          <form (submit)="$event.preventDefault(); download(kind.value === 'forecast' ? 'forecast' : 'credits', start.value, end.value, $event.submitter === pdf ? 'pdf' : 'csv')">
             <div class="report-fields">
               <label>Tipo<select #kind (change)="end.value = kind.value === 'forecast' ? (agenda()?.end || today.end) : today.end">
                 <option value="credits">Créditos efetivados</option>
@@ -64,6 +64,7 @@
               <label>Fim<input #end type="date" [value]="today.end" required></label>
             </div>
             <button [disabled]="reportBusy() || busy()">Baixar CSV</button>
+            <button #pdf class="outline" [disabled]="reportBusy() || busy()">Baixar PDF</button>
           </form>
           @if (reportError()) { <p class="error" role="alert">{{ reportError() }}</p> }
         </article>
@@ -84,7 +85,8 @@
           @if (answer.report; as report) {
             <strong>{{ money.format(report.total) }}</strong>
             <small>{{ period(report) }} · {{ report.terminal || 'Todas as maquininhas' }}</small>
-            <button (click)="download(report.kind, report.start, report.end, report.url)" [disabled]="reportBusy()">Baixar CSV</button>
+            <button (click)="download(report.kind, report.start, report.end, 'csv', report.url)" [disabled]="reportBusy()">Baixar CSV</button>
+            <button class="outline" (click)="download(report.kind, report.start, report.end, 'pdf', report.pdfUrl)" [disabled]="reportBusy()">Baixar PDF</button>
           }
           @if (answer.draft) { <button class="quiet" (click)="reply.set(null)">Cancelar pedido</button> }
           @if (answer.agenda; as data) {

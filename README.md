@@ -12,9 +12,27 @@ A URL será registrada após a primeira publicação verificada.
 
 Na agenda, confira o saldo líquido pendente até o último dia do mês, com vencidos em separado. Pergunte **Quanto ainda tenho a receber até o fim do mês?** para comparar com o chat.
 
-Na seção **Relatórios**, selecione o tipo e o período e baixe o CSV. No chat, use **Exporte um CSV do que recebi hoje** ou **Gere um CSV do que tenho a receber até o fim do mês**. O CSV de previsão cobre os repasses pendentes do período. A agenda apresenta os vencidos separadamente.
+Na seção **Relatórios**, selecione o tipo e o período e baixe o CSV. No chat, use **Exporte um CSV do que recebi hoje** ou **Gere um CSV do que tenho a receber até o fim do mês**. O PDF está disponível no mesmo painel e no chat. Por exemplo, peça **Gere um PDF do que recebi hoje**. O PDF usa os mesmos filtros, registros e total do CSV. A geração usa [PDFsharp, licenciado sob MIT](https://github.com/empira/PDFsharp/blob/v6.2.4/LICENSE). O CSV de previsão cobre os repasses pendentes do período. A agenda apresenta os vencidos separadamente.
 
 O portal usa um Single Agent simulado por padrão. A ferramenta tipada `consultarRecebimentos` chama o mesmo serviço usado pelo painel. A sessão determina o estabelecimento. A API valida cada filtro de maquininha. Os créditos usam a data efetiva, as vendas usam a data da transação e os valores monetários são calculados em decimal.
+
+## Modos de agentes
+
+Configure `Agent__Mode=single` para usar um Single Agent ou `Agent__Mode=multi` para usar o coordenador e os especialistas. Os dois modos usam o planejador simulado por padrão e podem usar Gemini para selecionar a ferramenta. Os filtros e os totais usam as mesmas ferramentas do BFA.
+
+```mermaid
+flowchart TD
+    Pedido[Pedido do lojista] --> Plano[Planejador simulado ou Gemini]
+    Plano --> Coordenador
+    Coordenador --> Recebiveis[Especialista de recebíveis]
+    Coordenador --> Relatorios[Especialista de relatórios]
+    Recebiveis --> Creditos[consultarRecebimentos]
+    Recebiveis --> Agenda[consultarAgendaRecebiveis]
+    Relatorios --> Exportacao[gerarRelatorio]
+    Creditos --> Resposta[Resposta ao lojista]
+    Agenda --> Resposta
+    Exportacao --> Resposta
+```
 
 ## Gemini opcional
 

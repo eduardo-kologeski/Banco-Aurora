@@ -7,7 +7,7 @@ public enum ReportKind { Credits, Forecast }
 public record ReportInput(ReportKind Kind, DateOnly Start, DateOnly End, int? TerminalId);
 public record ReportResult(ReportInput Filter, string? Terminal, decimal Total, IReadOnlyList<ReceiptRow> Rows);
 public record ReportLink(ReportKind Kind, DateOnly Start, DateOnly End, int? TerminalId, string? Terminal,
-    decimal Total, int Count, string Url);
+    decimal Total, int Count, string Url, string PdfUrl);
 public record ReportDraft(ReportKind? Kind = null, DateOnly? Start = null, DateOnly? End = null);
 public record ReportDecision(ReportDraft? Draft, string? Question);
 
@@ -65,14 +65,14 @@ public sealed class ReportTool(Reports reports, ILogger<ReportTool> log)
         var kind = input.Kind == ReportKind.Credits ? "credits" : "forecast";
         var url = $"/api/reports/csv/{kind}?start={Reports.Iso(input.Start)}&end={Reports.Iso(input.End)}";
         if (input.TerminalId is int id) url += $"&terminalId={id}";
-        return new(input.Kind, input.Start, input.End, input.TerminalId, result.Terminal, result.Total, result.Rows.Count, url);
+        return new(input.Kind, input.Start, input.End, input.TerminalId, result.Terminal, result.Total, result.Rows.Count, url, url.Replace("/csv/", "/pdf/", StringComparison.Ordinal));
     }
 }
 
 public static partial class ReportIntent
 {
     public static bool IsReportRequest(string message) =>
-        Has(message, "csv") || Has(message, "exporte") || Has(message, "exportar") || Has(message, "relatório");
+        Has(message, "csv") || Has(message, "pdf") || Has(message, "exporte") || Has(message, "exportar") || Has(message, "relatório");
 
     public static ReportDecision Parse(string message, ReportDraft? previous, DateOnly today)
     {
