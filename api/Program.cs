@@ -19,6 +19,8 @@ builder.Services.AddScoped<ReceiptTool>();
 builder.Services.AddScoped<SingleAgent>();
 builder.Services.AddScoped<Reports>();
 builder.Services.AddScoped<ReportTool>();
+builder.Services.AddScoped<ChatService>();
+builder.Services.AddHttpClient<GeminiAgent>(http => http.Timeout = TimeSpan.FromSeconds(7));
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(
     new System.Text.Json.Serialization.JsonStringEnumConverter<ReportKind>(System.Text.Json.JsonNamingPolicy.CamelCase, false)));
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
@@ -122,13 +124,14 @@ portal.MapGet("/agenda", async (int? terminalId, ClaimsPrincipal user, BusinessC
     return Results.Ok(await agenda.Query(MerchantId(user), new(today, Agenda.MonthEnd(today), terminalId), today, ct));
 });
 portal.MapPost("/chat", async (ChatInput input, ClaimsPrincipal user, BusinessClock clock,
-    DemoData demo, SingleAgent agent, CancellationToken ct) =>
+    DemoData demo, ChatService agent, IConfiguration config, CancellationToken ct) =>
 {
     if (input.Message is null || input.Message.Trim().Length is 0 or > 500)
         return Results.Problem("Envie uma mensagem entre 1 e 500 caracteres.", statusCode: 400);
     var today = clock.Today;
     if (SingleAgent.IsTodayQuestion(input.Message) || SingleAgent.IsAgendaQuestion(input.Message)
-        || ReportIntent.IsReportRequest(input.Message) || input.Draft is not null)
+        || ReportIntent.IsReportRequest(input.Message) || input.Draft is not null
+        || config.GetValue<bool>("Agent:Gemini:Enabled"))
         await demo.EnsureDay(today, ct);
     return Results.Ok(await agent.Reply(MerchantId(user), input, today, ct));
 });

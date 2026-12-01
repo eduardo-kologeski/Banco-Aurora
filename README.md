@@ -14,7 +14,13 @@ Na agenda, confira o saldo líquido pendente até o último dia do mês, com ven
 
 Na seção **Relatórios**, selecione o tipo e o período e baixe o CSV. No chat, use **Exporte um CSV do que recebi hoje** ou **Gere um CSV do que tenho a receber até o fim do mês**. O CSV de previsão cobre os repasses pendentes do período. A agenda apresenta os vencidos separadamente.
 
-O portal usa um Single Agent simulado. A ferramenta tipada `consultarRecebimentos` chama o mesmo serviço usado pelo painel. A sessão determina o estabelecimento. A API valida cada filtro de maquininha. Os créditos usam a data efetiva, as vendas usam a data da transação e os valores monetários são calculados em decimal.
+O portal usa um Single Agent simulado por padrão. A ferramenta tipada `consultarRecebimentos` chama o mesmo serviço usado pelo painel. A sessão determina o estabelecimento. A API valida cada filtro de maquininha. Os créditos usam a data efetiva, as vendas usam a data da transação e os valores monetários são calculados em decimal.
+
+## Gemini opcional
+
+O Single Agent pode usar uma chamada de função do Gemini para interpretar variações e seguimentos como **E só na maquininha do balcão?**. A API executa a ferramenta do BFA, valida os filtros e monta a resposta com o resultado. O modo simulado atende as três ações do MVP quando o provedor falha, a cota acaba ou a integração está desligada.
+
+Em um projeto verificado como Free Tier sem conta de cobrança vinculada, configure o secret `Agent__Gemini__ApiKey` e o identificador de um modelo gratuito com chamadas de função em `Agent__Gemini__Model`. Só então habilite `Agent__Gemini__Enabled=true`. O Gemini recebe a pergunta e os filtros de demonstração, incluindo os nomes fictícios das maquininhas, para interpretar a chamada. Totais e linhas financeiras são calculados e exibidos pela aplicação. Consulte a [documentação de cobrança](https://ai.google.dev/gemini-api/docs/billing).
 
 ## Publicação
 
