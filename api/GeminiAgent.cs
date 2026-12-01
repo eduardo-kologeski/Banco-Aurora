@@ -105,19 +105,28 @@ public sealed class GeminiAgent(HttpClient http, IConfiguration config, ILogger<
         DateOnly.ParseExact(element.GetString() ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
 
-public sealed class ChatService(SingleAgent simulated, GeminiAgent gemini, AuroraDb db, IConfiguration config)
+public sealed class ChatService(SingleAgent single, AgentCoordinator coordinator, GeminiAgent gemini, AuroraDb db, IConfiguration config)
 {
     public async Task<ChatResult> Reply(int merchantId, ChatInput input, DateOnly today, CancellationToken ct)
     {
-        if (!config.GetValue<bool>("Agent:Gemini:Enabled"))
-            return await simulated.Reply(merchantId, input, today, ct);
+        AgentSelection? selection = null;
+        if (config.GetValue<bool>("Agent:Gemini:Enabled"))
+        {
+            var terminals = await db.Terminals.Where(t => t.MerchantId == merchantId).ToListAsync(ct);
+            if (input.TerminalId is int id && terminals.All(t => t.Id != id))
+                throw new InvalidFilter("Maquininha inválida para este estabelecimento.");
+            selection = await gemini.Select(input, today, terminals, ct);
+        }
 
-        var terminals = await db.Terminals.Where(t => t.MerchantId == merchantId).ToListAsync(ct);
-        if (input.TerminalId is int id && terminals.All(t => t.Id != id))
-            throw new InvalidFilter("Maquininha inválida para este estabelecimento.");
-        var selection = await gemini.Select(input, today, terminals, ct);
-        return selection is null
-            ? await simulated.Reply(merchantId, input, today, ct)
-            : await simulated.Execute(merchantId, selection, today, ct);
+        if (selection is null)
+        {
+            var plan = SimulatedPlanner.Plan(input, today);
+            if (plan.Answer is not null) return plan.Answer;
+            selection = plan.Selection!;
+        }
+
+        return string.Equals(config["Agent:Mode"], "multi", StringComparison.OrdinalIgnoreCase)
+            ? await coordinator.Execute(merchantId, selection, today, ct)
+            : await single.Execute(merchantId, selection, today, ct);
     }
 }

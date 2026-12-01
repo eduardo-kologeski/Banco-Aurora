@@ -16,6 +16,24 @@ Na seção **Relatórios**, selecione o tipo e o período e baixe o CSV. No chat
 
 O portal usa um Single Agent simulado por padrão. A ferramenta tipada `consultarRecebimentos` chama o mesmo serviço usado pelo painel. A sessão determina o estabelecimento. A API valida cada filtro de maquininha. Os créditos usam a data efetiva, as vendas usam a data da transação e os valores monetários são calculados em decimal.
 
+## Modos de agentes
+
+Configure `Agent__Mode=single` para usar um Single Agent ou `Agent__Mode=multi` para usar o coordenador e os especialistas. Os dois modos usam o planejador simulado por padrão e podem usar Gemini para selecionar a ferramenta. Os filtros e os totais usam as mesmas ferramentas do BFA.
+
+```mermaid
+flowchart TD
+    Pedido[Pedido do lojista] --> Plano[Planejador simulado ou Gemini]
+    Plano --> Coordenador
+    Coordenador --> Recebiveis[Especialista de recebíveis]
+    Coordenador --> Relatorios[Especialista de relatórios]
+    Recebiveis --> Creditos[consultarRecebimentos]
+    Recebiveis --> Agenda[consultarAgendaRecebiveis]
+    Relatorios --> Exportacao[gerarRelatorio]
+    Creditos --> Resposta[Resposta ao lojista]
+    Agenda --> Resposta
+    Exportacao --> Resposta
+```
+
 ## Gemini opcional
 
 O Single Agent pode usar uma chamada de função do Gemini para interpretar variações e seguimentos como **E só na maquininha do balcão?**. A API executa a ferramenta do BFA, valida os filtros e monta a resposta com o resultado. O modo simulado atende as três ações do MVP quando o provedor falha, a cota acaba ou a integração está desligada.

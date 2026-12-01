@@ -10,7 +10,7 @@ public class ReceiptTests
     [InlineData("Quanto vendi hoje?", false)]
     [InlineData("Quanto recebi ontem?", false)]
     public void Recognizes_supported_question(string message, bool expected) =>
-        Assert.Equal(expected, SingleAgent.IsTodayQuestion(message));
+        Assert.Equal(expected, SimulatedPlanner.IsTodayQuestion(message));
 
     [Theory]
     [InlineData("2026-12-01T02:59:59Z", "2026-11-30")]

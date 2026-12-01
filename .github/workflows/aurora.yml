@@ -43,8 +43,19 @@ jobs:
             sleep 2
           done
           node scripts/smoke.mjs
+      - name: Comparar Single Agent e Multi-Agents
+        run: |
+          docker run -d --name aurora-multi --network host \
+            -e ASPNETCORE_HTTP_PORTS=8081 -e Agent__Mode=multi aurora-ci
+          for attempt in {1..30}; do
+            if curl -fsS http://localhost:8081/api/health; then break; fi
+            sleep 2
+          done
+          node scripts/compare-agents.mjs
       - if: failure()
-        run: docker logs aurora || true
+        run: |
+          docker logs aurora || true
+          docker logs aurora-multi || true
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AURORA_URL != ''
