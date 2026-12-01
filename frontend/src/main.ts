@@ -8,7 +8,8 @@ type Agenda = Omit<Receipts, 'sold'> & { overdueTotal: number; overdue: ReceiptR
 type ReportKind = 'credits' | 'forecast';
 interface ReportDraft { kind: ReportKind | null; start: string | null; end: string | null }
 interface ReportLink { kind: ReportKind; start: string; end: string; terminal: string | null; total: number; url: string }
-interface Reply { message: string; receipts?: Receipts; agenda?: Agenda; report?: ReportLink; draft?: ReportDraft }
+interface Selection { tool: string; start: string; end: string; terminalId: number | null; kind: ReportKind | null }
+interface Reply { message: string; receipts?: Receipts; agenda?: Agenda; report?: ReportLink; draft?: ReportDraft; selection?: Selection }
 
 class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -106,11 +107,11 @@ class Portal {
   }
 
   async chat(message: string) {
-    const draft = this.reply()?.draft;
+    const { draft, selection: previous } = this.reply() ?? {};
     this.chatting.set(true);
     this.chatError.set('');
     this.reply.set(null);
-    try { this.reply.set(await request<Reply>('chat', 'POST', { message, terminalId: this.terminal(), draft })); }
+    try { this.reply.set(await request<Reply>('chat', 'POST', { message, terminalId: this.terminal(), draft, previous })); }
     catch (error) { this.chatError.set(this.errorMessage(error)); }
     finally { this.chatting.set(false); }
   }
